@@ -523,7 +523,7 @@ for the simulated proposed-controller trajectory.
 
 Comparison metrics:
 
-| Controller | $E[V]$ | Tail RMS $e$ | Tail RMS $z$ |
+| Controller | E[V] | Tail RMS $e$ | Tail RMS $z$ |
 |---|---:|---:|---:|
 | **Stochastic backstepping** | **0.036833** | **0.239695** | **0.146399** |
 | Feedforward PD, no backstepping | 0.066855 | 0.246478 | 0.274952 |
