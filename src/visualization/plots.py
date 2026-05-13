@@ -5,6 +5,7 @@ import math
 
 import matplotlib.pyplot as plt
 import numpy as np
+from PIL import Image
 from typing import TYPE_CHECKING
 
 from market.target import qstar
@@ -17,6 +18,16 @@ if TYPE_CHECKING:
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FIGURE_DIR = PROJECT_ROOT / "figures"
 ANIMATION_DIR = PROJECT_ROOT / "animations"
+ORDER_BOOK_IMAGE = PROJECT_ROOT / "bitfinex-stakan.webp"
+
+
+CONTROLLER_COLORS = {
+    "proposed_backstepping": "tab:blue",
+    "feedforward_pd": "tab:green",
+    "naive_pd": "tab:orange",
+    "weak_backstepping": "tab:purple",
+    "no_control": "tab:red",
+}
 
 
 def make_figure_dir(*parts: str) -> Path:
@@ -33,6 +44,21 @@ def make_animation_dir(*parts: str) -> Path:
 
 def valid_mask(result: SimulationResult):
     return np.isfinite(result.V) & np.isfinite(result.e) & np.isfinite(result.z)
+
+
+def sample_indices(n_samples: int, max_samples: int = 50) -> np.ndarray:
+    if n_samples <= max_samples:
+        return np.arange(n_samples)
+    return np.unique(np.linspace(0, n_samples - 1, max_samples).astype(int))
+
+
+def fill_mean_std(ax, t, mean, std, *, color: str, label: str, lower_zero: bool = True) -> None:
+    lower = mean - std
+    if lower_zero:
+        lower = np.maximum(lower, 0.0)
+    upper = mean + std
+    ax.fill_between(t, lower, upper, color=color, alpha=0.16, linewidth=0)
+    ax.plot(t, mean, color=color, linewidth=2.0, label=label)
 
 
 def print_main_summary(path: SimulationResult, mc: MonteCarloResult, p: HedgeExecutionParameters) -> None:
@@ -102,6 +128,17 @@ def save_single_path_dashboard(result: SimulationResult, output_dir: Path) -> No
     plt.close(fig)
 
 
+def save_market_microstructure_motivation(p: HedgeExecutionParameters, output_dir: Path) -> None:
+    _ = p
+    fig, ax = plt.subplots(figsize=(12, 6.5))
+    order_book = np.asarray(Image.open(ORDER_BOOK_IMAGE).convert("RGB"))
+    ax.imshow(order_book)
+    ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(output_dir / "00_market_microstructure_motivation.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
 def save_generator_check(result: SimulationResult, output_dir: Path) -> None:
     t = result.t
     valid = valid_mask(result)
@@ -167,6 +204,48 @@ def save_monte_carlo_bounds(mc: MonteCarloResult, output_dir: Path) -> None:
 
     fig.tight_layout()
     fig.savefig(output_dir / "03_monte_carlo_mean_bound.png", dpi=180)
+    plt.close(fig)
+
+
+def save_monte_carlo_spread(mc: MonteCarloResult, output_dir: Path, max_samples: int = 50) -> None:
+    t = mc.t
+    color = CONTROLLER_COLORS.get(mc.controller_name, "tab:blue")
+    idxs = sample_indices(mc.sample_V.shape[0], max_samples=max_samples)
+    fig, ax = plt.subplots(3, 1, figsize=(12, 12), sharex=True)
+
+    for idx in idxs:
+        ax[0].plot(t, mc.sample_V[idx], color=color, alpha=0.08, linewidth=0.7)
+    fill_mean_std(ax[0], t, mc.EV, mc.StdV, color=color, label=r"mean $\pm$ std")
+    ax[0].plot(t, mc.bound_V_conv, color="black", linewidth=1.2, linestyle="--", label="convolution bound")
+    ax[0].set_title(r"Monte Carlo Spread: $V_t$")
+    ax[0].set_ylabel(r"$V_t$")
+    ax[0].legend()
+    ax[0].grid(True)
+
+    for idx in idxs:
+        ax[1].plot(t, mc.sample_norm2[idx], color=color, alpha=0.08, linewidth=0.7)
+    fill_mean_std(ax[1], t, mc.Enorm2, mc.StdNorm2, color=color, label=r"mean $\pm$ std")
+    ax[1].plot(t, mc.bound_norm2_conv, color="black", linewidth=1.2, linestyle="--", label="convolution bound")
+    ax[1].set_title(r"Monte Carlo Spread: $\|\eta_t\|^2=e_t^2+z_t^2$")
+    ax[1].set_ylabel(r"$\|\eta_t\|^2$")
+    ax[1].legend()
+    ax[1].grid(True)
+
+    for idx in idxs:
+        ax[2].plot(t, mc.sample_absU[idx], color=color, alpha=0.08, linewidth=0.7)
+    fill_mean_std(ax[2], t, mc.EabsU, mc.StdAbsU, color=color, label=r"mean $\pm$ std")
+    ax[2].set_title(r"Monte Carlo Spread: Control Effort $|u_t|$")
+    ax[2].set_xlabel("Time (s)")
+    ax[2].set_ylabel(r"$|u_t|$")
+    ax[2].legend()
+    ax[2].grid(True)
+
+    fig.suptitle(
+        f"{mc.controller_display_name}: {len(idxs)} faint sample paths with bright mean",
+        y=1.01,
+    )
+    fig.tight_layout()
+    fig.savefig(output_dir / "08_monte_carlo_spread_samples.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -276,13 +355,7 @@ def save_comparison_plots(
     p: HedgeExecutionParameters,
     output_dir: Path,
 ) -> None:
-    colors = {
-        "proposed_backstepping": "tab:blue",
-        "feedforward_pd": "tab:green",
-        "naive_pd": "tab:orange",
-        "weak_backstepping": "tab:purple",
-        "no_control": "tab:red",
-    }
+    colors = CONTROLLER_COLORS
 
     fig, ax = plt.subplots(3, 2, figsize=(16, 15))
     axes = ax.ravel()
@@ -370,3 +443,116 @@ def save_comparison_plots(
                 f"{result.max_abs_u_mean:.6f} | "
                 f"{result.alive_fraction:.3f} |\n"
             )
+
+
+def save_comparison_mean_spread_plots(
+    results: dict[str, MonteCarloResult],
+    p: HedgeExecutionParameters,
+    output_dir: Path,
+) -> None:
+    fig, ax = plt.subplots(2, 2, figsize=(16, 11), sharex=True)
+    axes = ax.ravel()
+
+    for name, result in results.items():
+        color = CONTROLLER_COLORS.get(name, None)
+        fill_mean_std(axes[0], result.t, result.EV, result.StdV, color=color, label=result.controller_display_name)
+    axes[0].set_title(r"Lyapunov Energy: Mean $\pm$ Std")
+    axes[0].set_ylabel(r"$V_t$")
+    axes[0].grid(True)
+    axes[0].legend(fontsize=8)
+
+    for name, result in results.items():
+        color = CONTROLLER_COLORS.get(name, None)
+        fill_mean_std(axes[1], result.t, result.Enorm2, result.StdNorm2, color=color, label=result.controller_display_name)
+    axes[1].set_title(r"Tracking Energy: Mean $\pm$ Std")
+    axes[1].set_ylabel(r"$e_t^2+z_t^2$")
+    axes[1].grid(True)
+    axes[1].legend(fontsize=8)
+
+    for name, result in results.items():
+        color = CONTROLLER_COLORS.get(name, None)
+        exceed = np.sqrt(result.sample_norm2) >= p.probability_epsilon
+        prob_std = np.nanstd(exceed.astype(float), axis=0)
+        fill_mean_std(
+            axes[2],
+            result.t,
+            result.prob_eps,
+            prob_std,
+            color=color,
+            label=result.controller_display_name,
+        )
+    axes[2].set_title(rf"Threshold Probability: Mean $\pm$ Std, $\epsilon={p.probability_epsilon:.2f}$")
+    axes[2].set_xlabel("Time (s)")
+    axes[2].set_ylabel("Indicator mean")
+    axes[2].set_ylim(-0.02, 1.05)
+    axes[2].grid(True)
+    axes[2].legend(fontsize=8)
+
+    for name, result in results.items():
+        color = CONTROLLER_COLORS.get(name, None)
+        fill_mean_std(axes[3], result.t, result.EabsU, result.StdAbsU, color=color, label=result.controller_display_name)
+    axes[3].set_title(r"Control Effort: Mean $\pm$ Std")
+    axes[3].set_xlabel("Time (s)")
+    axes[3].set_ylabel(r"$|u_t|$")
+    axes[3].grid(True)
+    axes[3].legend(fontsize=8)
+
+    fig.tight_layout()
+    fig.savefig(output_dir / "comparison_mean_spread.png", dpi=170)
+    plt.close(fig)
+
+
+def save_comparison_phase_ensembles(
+    results: dict[str, MonteCarloResult],
+    output_dir: Path,
+    max_samples: int = 50,
+) -> None:
+    names = list(results.keys())
+    fig, ax = plt.subplots(2, 3, figsize=(16, 10))
+    axes = ax.ravel()
+
+    max_radius = 1.0
+    for result in results.values():
+        idxs = sample_indices(result.sample_e.shape[0], max_samples=max_samples)
+        e = result.sample_e[idxs]
+        z = result.sample_z[idxs]
+        finite = np.isfinite(e) & np.isfinite(z)
+        if np.any(finite):
+            max_radius = max(max_radius, float(np.nanmax(np.sqrt(e[finite] ** 2 + z[finite] ** 2))) * 1.08)
+
+    for axis, name in zip(axes, names):
+        result = results[name]
+        color = CONTROLLER_COLORS.get(name, None)
+        idxs = sample_indices(result.sample_e.shape[0], max_samples=max_samples)
+        for idx in idxs:
+            valid = np.isfinite(result.sample_e[idx]) & np.isfinite(result.sample_z[idx])
+            axis.plot(
+                result.sample_e[idx, valid],
+                result.sample_z[idx, valid],
+                color=color,
+                alpha=0.08,
+                linewidth=0.8,
+            )
+
+        mean_valid = np.isfinite(result.Ee) & np.isfinite(result.Ez)
+        axis.plot(result.Ee[mean_valid], result.Ez[mean_valid], color=color, linewidth=2.6, label="mean path")
+        axis.scatter([result.Ee[mean_valid][0]], [result.Ez[mean_valid][0]], color=color, marker="o", s=45)
+        axis.scatter([result.Ee[mean_valid][-1]], [result.Ez[mean_valid][-1]], color=color, marker="x", s=70)
+        axis.axhline(0.0, linewidth=0.8)
+        axis.axvline(0.0, linewidth=0.8)
+        axis.set_aspect("equal", adjustable="box")
+        axis.set_xlim(-max_radius, max_radius)
+        axis.set_ylim(-max_radius, max_radius)
+        axis.set_title(result.controller_display_name)
+        axis.set_xlabel(r"$e$")
+        axis.set_ylabel(r"$z$")
+        axis.grid(True)
+        axis.legend(fontsize=8)
+
+    for axis in axes[len(names) :]:
+        axis.axis("off")
+
+    fig.suptitle(f"Error Phase Portrait Ensembles: up to {max_samples} sample paths plus bright mean", y=1.01)
+    fig.tight_layout()
+    fig.savefig(output_dir / "phase_ensembles.png", dpi=170, bbox_inches="tight")
+    plt.close(fig)

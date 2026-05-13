@@ -47,11 +47,24 @@ class MonteCarloResult:
     controller_name: str
     controller_display_name: str
     t: Array
+    sample_e: Array
+    sample_z: Array
+    sample_V: Array
+    sample_norm2: Array
+    sample_absU: Array
     EV: Array
     Enorm2: Array
     ED: Array
     EabsU: Array
     Eu2: Array
+    Ee: Array
+    Ez: Array
+    StdV: Array
+    StdNorm2: Array
+    StdD: Array
+    StdAbsU: Array
+    Stde: Array
+    Stdz: Array
     prob_eps: Array
     d_hat: float
     bound_V_uniform: Array
@@ -164,6 +177,8 @@ def simulate_many(
     D_all = np.empty((n_paths, n_t), dtype=float)
     abs_u_all = np.empty((n_paths, n_t), dtype=float)
     u2_all = np.empty((n_paths, n_t), dtype=float)
+    e_all = np.empty((n_paths, n_t), dtype=float)
+    z_all = np.empty((n_paths, n_t), dtype=float)
     alive_count = 0
 
     results = [first]
@@ -179,12 +194,22 @@ def simulate_many(
         D_all[idx] = np.where(valid, result.D, np.nan)
         abs_u_all[idx] = np.where(valid, np.abs(result.u), np.nan)
         u2_all[idx] = np.where(valid, result.u**2, np.nan)
+        e_all[idx] = np.where(valid, result.e, np.nan)
+        z_all[idx] = np.where(valid, result.z, np.nan)
 
     EV = np.nanmean(V_all, axis=0)
     Enorm2 = np.nanmean(norm2_all, axis=0)
     ED = np.nanmean(D_all, axis=0)
     EabsU = np.nanmean(abs_u_all, axis=0)
     Eu2 = np.nanmean(u2_all, axis=0)
+    Ee = np.nanmean(e_all, axis=0)
+    Ez = np.nanmean(z_all, axis=0)
+    StdV = np.nanstd(V_all, axis=0)
+    StdNorm2 = np.nanstd(norm2_all, axis=0)
+    StdD = np.nanstd(D_all, axis=0)
+    StdAbsU = np.nanstd(abs_u_all, axis=0)
+    Stde = np.nanstd(e_all, axis=0)
+    Stdz = np.nanstd(z_all, axis=0)
     prob_eps = np.nanmean(np.sqrt(norm2_all) >= p.probability_epsilon, axis=0)
 
     c1_used, k_used = _controller_gains(controller, p)
@@ -196,11 +221,24 @@ def simulate_many(
         controller_name=controller.name,
         controller_display_name=controller.display_name,
         t=first.t,
+        sample_e=e_all,
+        sample_z=z_all,
+        sample_V=V_all,
+        sample_norm2=norm2_all,
+        sample_absU=abs_u_all,
         EV=EV,
         Enorm2=Enorm2,
         ED=ED,
         EabsU=EabsU,
         Eu2=Eu2,
+        Ee=Ee,
+        Ez=Ez,
+        StdV=StdV,
+        StdNorm2=StdNorm2,
+        StdD=StdD,
+        StdAbsU=StdAbsU,
+        Stde=Stde,
+        Stdz=Stdz,
         prob_eps=prob_eps,
         d_hat=bounds["d_hat"],
         bound_V_uniform=bounds["bound_V_uniform"],
