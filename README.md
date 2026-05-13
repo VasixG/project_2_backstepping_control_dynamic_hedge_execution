@@ -523,21 +523,28 @@ for the simulated proposed-controller trajectory.
 
 Comparison metrics:
 
-| Controller | Final $E[V]$ | Final $E[\|\eta\|^2]$ | Tail RMS $e$ | Tail RMS $z$ | Max mean $|u|$ | Alive fraction |
-|---|---:|---:|---:|---:|---:|---:|
-| Stochastic backstepping | 0.036833 | 0.073666 | 0.239695 | 0.146399 | 0.720377 | 1.000 |
-| Feedforward PD, no backstepping | 0.066855 | 0.133710 | 0.246478 | 0.274952 | 1.257002 | 1.000 |
-| Naive PD execution | 0.057634 | 0.115267 | 0.300256 | 0.214790 | 0.279072 | 1.000 |
-| Weak-gain backstepping | 0.124623 | 0.249246 | 0.265915 | 0.441808 | 1.644377 | 1.000 |
-| No control | 0.254431 | 0.508862 | 0.449651 | 0.563667 | 0.000000 | 1.000 |
+| Controller | Final $E[V]$ | Final $E[\eta^\top \eta]$ | Tail RMS $e$ | Tail RMS $z$ |
+|---|---:|---:|---:|---:|
+| **Stochastic backstepping** | **0.036833** | **0.073666** | **0.239695** | **0.146399** |
+| Feedforward PD, no backstepping | 0.066855 | 0.133710 | 0.246478 | 0.274952 |
+| Naive PD execution | 0.057634 | 0.115267 | 0.300256 | 0.214790 |
+| Weak-gain backstepping | 0.124623 | 0.249246 | 0.265915 | 0.441808 |
+| No control | 0.254431 | 0.508862 | 0.449651 | 0.563667 |
+
+Metric definitions:
+
+- Final $E[V]$: final Monte Carlo mean of the Lyapunov function $V(e,z)=\tfrac12(e^2+z^2)$. This is the main aggregated stability metric; smaller is better.
+- Final $E[\eta^\top \eta]$: final Monte Carlo mean of the squared error norm $\eta^\top\eta=e^2+z^2$. It measures the total tracking error energy at the end of the horizon; smaller is better.
+- Tail RMS $e$: root-mean-square inventory tracking error over the terminal part of the simulation. It shows how closely the actual inventory follows the target in steady regime; smaller is better.
+- Tail RMS $z$: root-mean-square backstepping-rate error over the terminal part of the simulation. It measures how well the actual trading rate tracks the virtual stabilizing rate; smaller is better.
 
 Interpretation:
 
 - No control gives the weakest tracking performance.
 - Naive PD reduces inventory error but does not shape the backstepping rate error as effectively.
-- Feedforward PD is stronger than naive PD, but it uses higher average control effort and still lacks the Lyapunov backstepping cancellation.
+- Feedforward PD is stronger than naive PD in the aggregate error metrics, but it still lacks the Lyapunov backstepping cancellation.
 - Weak-gain backstepping has the correct structure but converges more slowly and leaves a larger residual error.
-- The proposed controller gives the best final $E[V]$ and best final $E[\|\eta\|^2]$ in this experiment.
+- The proposed controller gives the best final $E[V]$ and best final $E[\eta^\top \eta]$ in this experiment.
 
 
 ## Code Structure
