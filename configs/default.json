@@ -1,0 +1,53 @@
+{
+  "market": {
+    "mu": 0.0,
+    "rho": -0.45,
+    "kappa_y": 1.8,
+    "y_bar": 0.0,
+    "sigma_y": 0.45,
+    "nu_min": 0.006,
+    "nu_max": 0.06
+  },
+  "target": {
+    "beta_x": 1.15,
+    "beta_y": -0.8,
+    "x_ref": 0.0,
+    "y_ref": 0.0
+  },
+  "execution": {
+    "gamma_r": 2.0,
+    "chi_r": 0.2,
+    "sigma_r": 0.1
+  },
+  "controller": {
+    "c1": 1.35,
+    "k": 1.65
+  },
+  "baselines": {
+    "naive_kp": 1.2,
+    "naive_kd": 1.0,
+    "feedforward_kp": 2.0,
+    "feedforward_kd": 1.8,
+    "weak_c1": 0.45,
+    "weak_k": 0.55
+  },
+  "simulation": {
+    "t0": 0.0,
+    "tf": 6.0,
+    "dt": 0.01,
+    "x0": 0.0,
+    "y0": 0.15,
+    "e0": 0.45,
+    "z0": -0.3,
+    "s0": 100.0,
+    "state_max_norm": 200.0
+  },
+  "numerics": {
+    "n_paths": 100,
+    "comparison_paths": 40,
+    "seed_path": 12,
+    "seed_mc": 123,
+    "probability_epsilon": 0.8,
+    "finite_difference_step": 0.0001
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "description": "Animations are generated from configs/default.json by run_animations.py. The renderer samples every 8th simulated point at 18 fps."
+}
+
